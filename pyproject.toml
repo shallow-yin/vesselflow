@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "v8c-vessel-flow"
+version = "0.1.0"
+description = "A reproducible dual-stream flow-matching research project for 3D vessel segmentation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-only"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+dependencies = ["torch>=2.2,<3", "numpy>=1.24,<3", "scikit-image>=0.22,<1"]
+
+[project.urls]
+Repository = "https://github.com/shallow-yin/vesselflow"
+
+[project.scripts]
+v8c-demo = "v8c.demo:main"
+v8c-train = "v8c.train:main"
+v8c-evaluate = "v8c.evaluate:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

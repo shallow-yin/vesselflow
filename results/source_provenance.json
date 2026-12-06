@@ -1,0 +1,7 @@
+{
+  "source_file": "vesselfm/RAE/token_dit.py",
+  "sha256": "9607d107e3f0eaf9a7099da6c29a72a8f86c77b839fdaa30c62654b6ef55c1ea",
+  "packaging_date": "2026-12-06",
+  "backbone_audit": "strict parameter loading and exact nonzero-head forward parity on reduced-size inputs",
+  "historical_results_rerun": false
+}
