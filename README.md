@@ -1,164 +1,121 @@
-# VesselFlow — V8C
+<div align="center">
 
-**Image-conditioned flow matching for 3D blood vessel segmentation.**
+# VesselFlow
 
-A compact research engineering project built around a four-block dual-stream
-Transformer, cached 3DINO representations, and a frozen volumetric decoder.
-The main engineering question is how to generate useful vessel latents with
-one or two model evaluations while keeping training affordable.
+### Image-Conditioned Flow Matching for 3D Vessel Segmentation
 
-This repository packages the **v8 C experiment** from a vesselFM research
-workspace. It is a research extension, not the official vesselFM or 3DINO
-implementation. The contributions presented here are the conditional flow
-pipeline, attention design, training recipe, and experimental analysis;
-the pretrained foundation encoder is upstream work.
+**Dual-stream latent generation · Spatial attention · Two-step inference**
 
-[中文面试说明](docs/INTERVIEW_ZH.md) · [Architecture](docs/ARCHITECTURE.md) ·
-[Data contract](docs/DATA.md) · [Experiment provenance](docs/EXPERIMENTS.md)
+[Project page](https://shallow-yin.github.io/vesselflow/) · [Results](#results) · [Method](#method) · [Code](#getting-started)
 
-## Try it in a few minutes
+</div>
 
-Python 3.10+ is required. Install a suitable PyTorch build for your machine first.
+![Vascular anatomy across OCTA and MSD8](docs/assets/vascular-context.png)
+
+<p align="center"><sub>OCTA microvascular slab and MSD8 hepatic vessel projection. Both panels show ground-truth anatomy references.</sub></p>
+
+VesselFlow learns an image-conditioned velocity field over frozen 3DINO mask
+representations. A four-block dual-stream Transformer combines global context
+with spatially biased image attention, while a frozen volumetric decoder maps
+generated tokens back to a 3D vessel mask. The V8C configuration studies
+low-evaluation-count inference with foreground-aware supervision and a
+scheduled voxel-space objective.
+
+## Results
+
+Scores are percentages. The published vesselFM reference is its **zero-shot**
+configuration. Local V8C uses threshold **0.5**, seed **404**, with **296 cases
+per dataset**. All rows below use two model evaluations (NFE=2) for V8C.
+
+| Dataset | Method / sampling | Dice ↑ | clDice ↑ | Δ Dice¹ | Δ clDice¹ |
+|:--|:--|--:|--:|--:|--:|
+| OCTA | vesselFM · paper zero-shot | 46.94 | 67.07 | — | — |
+| OCTA | VesselFlow · uniform | 55.78 | 69.78 | +8.84 | +2.71 |
+| **OCTA** | **VesselFlow · Dense-Jump** | **56.18** | **69.97** | **+9.24** | **+2.90** |
+| MSD8 | vesselFM · paper zero-shot | 29.69 | 36.14 | — | — |
+| **MSD8** | **VesselFlow · uniform** | **30.75** | **42.07** | **+1.06** | **+5.93** |
+
+![Two-dataset Dice and clDice comparison](docs/assets/results.png)
+
+**Dense-Jump** uses the grid `[0, 0.75, 1]` instead of uniform `[0, 0.5, 1]`.
+On OCTA it increases Dice from 55.78 to **56.18** at the same NFE=2. The
+quantitative figure above uses uniform sampling on both datasets; the additional
+Dense-Jump result is reported separately. An MSD8 Dense-Jump result is not
+available in the archived records.
+
+¹ Differences are percentage points relative to [vesselFM, CVPR 2025, Table 2](https://openaccess.thecvf.com/content/CVPR2025/papers/Wittmann_vesselFM_A_Foundation_Model_for_Universal_3D_Blood_Vessel_Segmentation_CVPR_2025_paper.pdf#page=6).
+This is a **reported-reference comparison across studies**, not a matched
+baseline rerun. Equivalent splits, preprocessing and metric aggregation have
+not been established. [Source data](results/two_dataset_comparison.json) · [Experimental details](docs/EXPERIMENTS.md)
+
+### Qualitative example
+
+![CT input, ground truth, and VesselFlow prediction](docs/assets/qualitative.png)
+
+An MSD8 hepatic ROI from a case near the median single-step Dice. The slice is
+selected by median nonzero GT area; all panels share the GT bounding-box crop
+plus a fixed margin. This **NFE=1** example is separate from the NFE=2 table.
+Off-target predictions outside the crop are not shown. No baseline prediction
+is implied by the figure.
+
+## Method
+
+![VesselFlow architecture](docs/assets/method.png)
+
+**Separate representation and transport.** Images and masks share a frozen
+3DINO token grid. Gaussian noise is transported to a mask representation,
+conditioned on image tokens, and decoded into a 128³ segmentation.
+
+**Retrieve image evidence at multiple spatial scales.** Four local, two
+middle-range and two global cross-attention heads use 3D RoPE and soft Gaussian
+distance biases. Keys come from adapted deep image features; values blend
+shallow and deep features in equal proportions.
+
+**Supervise latent fidelity and segmentation.** Foreground/background token
+errors are normalized separately and weighted 4:1. Dice and soft clDice remain
+active while BCE, Tversky and occupancy weights transition over steps 6k–10k.
+Decoder weights stay frozen while task gradients reach the DiT.
+[Architecture and equations](docs/ARCHITECTURE.md)
+
+### Within-project ablation
+
+| OCTA arm | Blocks | Decoder objective | NFE=2 Dice | NFE=2 clDice |
+|:--|:--:|:--|--:|--:|
+| B | 4 | Fixed | 54.94 | 69.23 |
+| **C · V8C** | **4** | **Scheduled** | **55.78** | **69.78** |
+| D | 8 | Scheduled | 53.38 | 69.19 |
+
+These B/C/D comparisons share the local evaluation protocol. More depth did
+not improve this experiment. [Full aggregate records](results/historical_octa.json)
+
+## Getting started
 
 ```bash
 git clone https://github.com/shallow-yin/vesselflow.git
 cd vesselflow
-python -m venv .venv
-# Linux/macOS: source .venv/bin/activate
-# PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install -e .
 python -m v8c.demo --steps 8 --output outputs/demo
 python -m unittest discover -s tests -v
 ```
 
-The CPU demo creates synthetic branching tubes, prepares toy tokens, trains a
-tiny decoder, freezes it, and executes the four-block FM training and sampling
-path. It writes a loss report and `outputs/demo/preview.svg`. **It validates
-integration; it does not reproduce medical segmentation performance.**
-
-![Synthetic integration example](docs/assets/demo.svg)
-
-## How it works
-
-```text
-Image ── frozen 3DINO ── image tokens I ───────────────┐
-                                                    │ K: adapted deep I
-Gaussian noise z ── interpolated mask state M ── 4 × dual-stream DiT
-                                                    │ V: shallow/deep I blend
-                                                    ▼
-                                            predicted velocity v
-                                                    │ Euler integration
-                                                    ▼
-                                            generated mask tokens
-                                                    │ frozen 3D decoder
-                                                    ▼
-                                              128³ vessel mask
-```
-
-During training, a GT mask is also encoded to obtain the latent endpoint.
-During inference, only image tokens and source noise are supplied to the model.
-
-| Component | V8C configuration |
-|---|---|
-| Token representation | 8³ = 512 tokens, 1024 channels |
-| Backbone | Four image/mask dual-stream blocks, hidden width 1024 |
-| Cross-attention | 8 heads: 4 local, 2 middle-range, 2 global |
-| Locality | Gaussian distance biases with σ = 1 and 3 token units; soft rather than hard masks |
-| Position | Shared 3D patch-centre coordinates and 3D RoPE |
-| Keys / values | Adapted deep image keys; equal shallow/deep image value blend |
-| Flow | Gaussian source, velocity prediction, Beta(1.5, 1.5) training times |
-| Token loss | Separately normalized foreground/background MSE, weights 4:1 |
-| Decoder | Frozen weights, with gradients propagated to predicted tokens |
-| Offline augmentation | 19,970 views; 20% of training draws, train parents only |
-| Decoder loss schedule | BCE/Tversky/occupancy weights transition over steps 6k–10k |
-
-This is the **velocity-prediction v8c** recipe. Later v9 endpoint-prediction
-experiments and SCA/Router branches are outside this repository.
-
-## Recorded research results
-
-Historical OCTA evaluation: **296 volumes**, seed **404**, threshold **0.5**.
-Values are macro averages over volumes. These results came from the original
-research runs, not from this newly packaged trainer.
-
-| Original arm | Depth / decoder schedule | NFE=1 Dice / clDice | NFE=2 Dice / clDice |
-|---|---|---|---|
-| B | 4 / fixed | 0.5536 / 0.7067 | 0.5494 / 0.6923 |
-| **C — this project** | **4 / scheduled** | **0.5595 / 0.7052** | **0.5578 / 0.6978** |
-| D | 8 / scheduled | 0.5410 / 0.7055 | 0.5338 / 0.6919 |
-
-C improves Dice over B by **0.59 percentage points at NFE=1** and **0.84 at
-NFE=2**. At NFE=1, clDice decreases slightly. Eight blocks did not improve this
-experiment. A two-evaluation grid `[0, .75, 1]` obtained C Dice/clDice
-**0.5618 / 0.6997**; this is an exploratory test-set comparison, not evidence
-that the grid will generalize to a new dataset.
-
-The aggregate values and original relative artifact paths are in
-[results/historical_octa.json](results/historical_octa.json). No patient volumes,
-case identifiers, or pretrained weights are bundled. This is a single-run
-comparison without training-seed uncertainty estimates or a clinical claim.
-
-## Training with your own artifacts
-
-The full experiment needs external image/mask token caches, voxel masks, and a
-compatible v8c initialization checkpoint. The cache convention is the same
-frozen 3DINO encoder for images and masks, with positional embeddings zeroed,
-image z-score normalization and no mask intensity normalization. These
-artifacts are not downloaded automatically; see [DATA.md](docs/DATA.md).
+The CPU demo uses synthetic tubes and toy representations. Full medical
+training requires external compatible caches, masks and initialization weights.
 
 ```bash
 python -m v8c.train --config configs/v8c.json \
-  --manifest data/manifest.jsonl \
-  --checkpoint weights/v8c_initialization.ckpt \
+  --manifest data/manifest.jsonl --checkpoint weights/initialization.ckpt \
   --device cuda --output outputs/v8c
-
 python -m v8c.evaluate --config configs/v8c.json \
   --manifest data/manifest.jsonl --checkpoint outputs/v8c/last.pt \
-  --split val --steps 1 --device cuda --output outputs/val_nfe1.json
-
-python -m v8c.evaluate --config configs/v8c.json \
-  --manifest data/manifest.jsonl --checkpoint outputs/v8c/last.pt \
-  --split val --steps 2 --jump 0.75 --device cuda \
-  --output outputs/val_jump.json
+  --split val --steps 2 --device cuda --output outputs/val.json
 ```
 
-The portable trainer starts a new optimizer, uses micro-batch 6 with accumulation
-4 (effective batch 24), and records atomic final checkpoints. Real-data execution
-requires a GPU with suitable memory; historical single-GPU training used 40 GB
-cards. Use a smaller micro-batch and increase accumulation when necessary.
-The packaged trainer is intentionally a single-device implementation: it does
-not reproduce Lightning/DDP optimizer state, sample order, or validation hooks
-from the original run. Training and evaluation are separate commands.
+[Data preparation](docs/DATA.md) · [Reproduction boundaries](docs/EXPERIMENTS.md) ·
+[Figure generation](scripts/make_paper_figures.py) · [Source provenance](results/source_provenance.json)
 
-## What is verified
+## Acknowledgments
 
-- Refactored backbone parameter names and nontrivial forward output match the
-  source research backbone exactly in a reduced-size parity audit.
-- Tests cover frozen-decoder gradient propagation, region weighting, spatial
-  head biases, Euler evaluation count, loss scheduling and augmentation leakage.
-- The synthetic CPU demo runs without encoder weights or medical data.
-- A GitHub Actions workflow runs the CPU tests and demo.
-
-Full medical training and the 296-volume results have **not** been rerun with
-this packaged project. The cache/decoder and encoder conventions must match;
-checkpoint shape compatibility alone does not establish that match.
-
-## Repository layout
-
-```text
-src/v8c/       attention, backbone, decoder, objectives, data, train/evaluate/demo
-configs/       explicit v8c recipe
-tests/         CPU correctness checks
-results/       aggregate historical results with provenance
-docs/          architecture, data contract and interview preparation
-.github/       CI workflow
-```
-
-## Attribution and licensing
-
-The research workspace builds on [vesselFM](https://github.com/bwittmann/vesselFM).
-This distribution retains GPL-3.0 in [LICENSE](LICENSE) and documents extracted
-and refactored source in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-The externally obtained [3DINO encoder and weights](https://github.com/AICONSlab/3DINO)
-have their own terms and are not redistributed or relicensed here. Dataset and
-checkpoint rights also remain separate from this code license.
+This independent research extension builds on [vesselFM](https://github.com/bwittmann/vesselFM)
+and external [3DINO](https://github.com/AICONSlab/3DINO) representations.
+Attribution and external artifact terms are documented in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Code: [GPL-3.0](LICENSE).

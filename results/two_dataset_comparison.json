@@ -1,0 +1,157 @@
+{
+  "comparison_type": "cross-study reported-reference comparison, not a paired rerun",
+  "unit": "scores in [0,1]; differences in percentage points",
+  "aggregation": "unweighted mean over finite per-case scores; finite counts are explicit",
+  "records": [
+    {
+      "dataset": "OCTA",
+      "method": "vesselFM",
+      "origin": "paper",
+      "nfe": null,
+      "metrics": {
+        "dice": 0.4694,
+        "cldice": 0.6707
+      },
+      "source": "https://openaccess.thecvf.com/content/CVPR2025/papers/Wittmann_vesselFM_A_Foundation_Model_for_Universal_3D_Blood_Vessel_Segmentation_CVPR_2025_paper.pdf#page=6",
+      "table": 2,
+      "protocol": "Published zero-shot evaluation; not locally rerun"
+    },
+    {
+      "dataset": "OCTA",
+      "method": "VesselFlow (V8C)",
+      "origin": "local",
+      "nfe": 1,
+      "sampler": "uniform",
+      "n": 296,
+      "metrics": {
+        "dice": 0.5594519120960593,
+        "cldice": 0.7051622704460583
+      },
+      "finite_counts": {
+        "dice": 296,
+        "cldice": 296
+      },
+      "threshold": 0.5,
+      "seed": 404,
+      "difference_to_paper_pp": {
+        "dice": 9.005191209605929,
+        "cldice": 3.446227044605832
+      },
+      "source": "results/rae_v8_aug20k_eval/C/uniform_nfe1.json",
+      "source_sha256": "81ed9a95a636d1cf3784f20afb8f2d0c015eb7d632cab40976e78689c05d41d2"
+    },
+    {
+      "dataset": "OCTA",
+      "method": "VesselFlow (V8C)",
+      "origin": "local",
+      "nfe": 2,
+      "sampler": "uniform",
+      "n": 296,
+      "metrics": {
+        "dice": 0.557804893963228,
+        "cldice": 0.697793863983687
+      },
+      "finite_counts": {
+        "dice": 296,
+        "cldice": 296
+      },
+      "threshold": 0.5,
+      "seed": 404,
+      "difference_to_paper_pp": {
+        "dice": 8.840489396322798,
+        "cldice": 2.709386398368707
+      },
+      "source": "results/rae_v8_aug20k_eval/C/uniform_nfe2.json",
+      "source_sha256": "7c2cc69acc29c603ebfe4e9300daa9c2dd0c51ca1eb6e134f1ed245914b33caf"
+    },
+    {
+      "dataset": "MSD8",
+      "method": "vesselFM",
+      "origin": "paper",
+      "nfe": null,
+      "metrics": {
+        "dice": 0.2969,
+        "cldice": 0.3614
+      },
+      "source": "https://openaccess.thecvf.com/content/CVPR2025/papers/Wittmann_vesselFM_A_Foundation_Model_for_Universal_3D_Blood_Vessel_Segmentation_CVPR_2025_paper.pdf#page=6",
+      "table": 2,
+      "protocol": "Published zero-shot evaluation; not locally rerun"
+    },
+    {
+      "dataset": "MSD8",
+      "method": "VesselFlow (V8C)",
+      "origin": "local",
+      "nfe": 1,
+      "sampler": "uniform",
+      "n": 296,
+      "metrics": {
+        "dice": 0.3058889038946977,
+        "cldice": 0.4269362301056823
+      },
+      "finite_counts": {
+        "dice": 296,
+        "cldice": 289
+      },
+      "threshold": 0.5,
+      "seed": 404,
+      "difference_to_paper_pp": {
+        "dice": 0.8988903894697697,
+        "cldice": 6.5536230105682325
+      },
+      "source": "results/rae_v8_aug20k_C_msd8/*_nfe1_pervolume.csv",
+      "source_sha256": "c274107daa2c423803bbebfc716993bd8a0c28bc558ce81bacd2709459ee6cfa"
+    },
+    {
+      "dataset": "MSD8",
+      "method": "VesselFlow (V8C)",
+      "origin": "local",
+      "nfe": 2,
+      "sampler": "uniform",
+      "n": 296,
+      "metrics": {
+        "dice": 0.3075011455123091,
+        "cldice": 0.4206663170917995
+      },
+      "finite_counts": {
+        "dice": 296,
+        "cldice": 296
+      },
+      "threshold": 0.5,
+      "seed": 404,
+      "difference_to_paper_pp": {
+        "dice": 1.0601145512309118,
+        "cldice": 5.9266317091799525
+      },
+      "source": "results/rae_v8_aug20k_C_msd8/*_nfe2_pervolume.csv",
+      "source_sha256": "0a318a966c0a062f62f3ade5f1bb4fac197dd780e3a0df0d3c0cfae2bb3f999a"
+    },
+    {
+      "dataset": "OCTA",
+      "method": "VesselFlow (V8C)",
+      "origin": "local",
+      "nfe": 2,
+      "sampler": "dense_jump",
+      "time_grid": [
+        0,
+        0.75,
+        1
+      ],
+      "n": 296,
+      "threshold": 0.5,
+      "seed": 404,
+      "metrics": {
+        "dice": 0.5617690055545765,
+        "cldice": 0.6997069433417009
+      },
+      "finite_counts": {
+        "dice": 296,
+        "cldice": 296
+      },
+      "difference_to_paper_pp": {
+        "dice": 9.236900555457655,
+        "cldice": 2.9006943341700953
+      },
+      "source": "results/rae_v8_aug20k_eval/C/dense_jump_nfe2_t075.json"
+    }
+  ]
+}
