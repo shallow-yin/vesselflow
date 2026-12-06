@@ -8,7 +8,9 @@ def binary_metrics(prediction, target, topology=True):
     result = {"dice": float(2 * intersection / total) if total else 1.0}
     if topology:
         from skimage.morphology import skeletonize
-        sk_pred, sk_target = skeletonize(prediction), skeletonize(target)
+        # Older scikit-image versions can return 0/255 skeleton arrays in 3D.
+        sk_pred = skeletonize(prediction).astype(bool)
+        sk_target = skeletonize(target).astype(bool)
         precision = (sk_pred & target).sum() / max(1, sk_pred.sum())
         sensitivity = (sk_target & prediction).sum() / max(1, sk_target.sum())
         result["cldice"] = float(2 * precision * sensitivity / max(1e-8, precision + sensitivity))

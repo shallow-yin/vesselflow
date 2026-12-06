@@ -10,6 +10,7 @@ from v8c.flow import VesselFlow, region_loss, loss_schedule
 from v8c.attention import MultiScaleRotarySplitKVAttention, make_3d_positions
 from v8c.data import read_manifest
 from v8c.demo import ToyDecoder
+from v8c.metrics import binary_metrics
 
 
 class FlowTests(unittest.TestCase):
@@ -73,6 +74,17 @@ class FlowTests(unittest.TestCase):
             path.write_text('\n'.join(json.dumps(r) for r in rows))
             with self.assertRaisesRegex(ValueError, "leakage"):
                 read_manifest(path)
+
+    def test_topology_score_is_independent_of_skeleton_value_encoding(self):
+        import numpy as np
+        from types import ModuleType, SimpleNamespace
+        from unittest.mock import patch
+        mask = np.zeros((5, 5, 5), dtype=bool)
+        mask[2, 2, :] = True
+        morphology = SimpleNamespace(skeletonize=lambda x: x.astype('uint8') * 255)
+        with patch.dict('sys.modules', {'skimage': ModuleType('skimage'), 'skimage.morphology': morphology}):
+            metrics = binary_metrics(mask, mask)
+        self.assertEqual(metrics, {"dice": 1.0, "cldice": 1.0})
 
 
 if __name__ == "__main__":
